@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>騎士巡遊 Knight's Tour | 5×5 至 9×9 全關卡挑戰網站</title>
+    <meta name="description" content="經典數學與西洋棋益智遊戲「騎士巡遊 (Knight's Tour)」，整合 5×5 入門至 9×9 大師挑戰全系列關卡，考驗你的空間邏輯與路線規劃能力！">
+    <meta name="theme-color" content="#0f172a">
+    <!-- 社群分享預覽 (Open Graph) -->
+    <meta property="og:title" content="騎士巡遊 Knight's Tour | 5×5 至 9×9 全關卡挑戰">
+    <meta property="og:description" content="從 5×5 入門到 9×9 大師挑戰，操控騎士以「日」字型走遍每一格且不重複！">
+    <meta property="og:type" content="website">
+    <!-- 網站圖示 Favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231e293b'/%3E%3Cpath d='M32 14c12 1 19 9 18 34H22c0-10 11-7 9-24 0 3-6 8-9 10-3 2-3 5-5 5s1-3-1-3c-1 0 1 2-1 3s-4 1-4-5c0-2 7-13 7-13s2-2 2-4c-1-1-1-2-1-3 1-1 3 3 3 3h2s1-2 3-3c1 0 1 3 1 3z' fill='%23fbbf24'/%3E%3C/svg%3E">
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Tone.js 用於生成程式化音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 引入 Google Fonts 字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+            color: #f8fafc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .title-font {
+            font-family: 'Cinzel', 'Noto Sans TC', serif;
+        }
+
+        .board-cell {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        .cell-light {
+            background-color: #e2e8f0;
+            color: #1e293b;
+        }
+
+        .cell-dark {
+            background-color: #475569;
+            color: #f8fafc;
+        }
+
+        .cell-visited-light {
+            background-color: #bae6fd;
+            color: #0369a1;
+            box-shadow: inset 0 0 10px rgba(2, 132, 199, 0.2);
+        }
+
+        .cell-visited-dark {
+            background-color: #0284c7;
+            color: #e0f2fe;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .cell-current {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.7), inset 0 0 8px rgba(255, 255, 255, 0.5);
+            z-index: 10;
+            transform: scale(1.03);
+        }
+
+        .cell-valid {
+            cursor: pointer;
+        }
+
+        .cell-valid::after {
+            content: '';
+            position: absolute;
+            width: 32%;
+            height: 32%;
+            background-color: #10b981;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #10b981;
+            animation: pulseDot 1.5s infinite ease-in-out;
+        }
+
+        .cell-valid:hover {
+            filter: brightness(1.15);
+            transform: scale(0.96);
+        }
+
+        @keyframes knightJump {
+            0% { transform: scale(0.7) translateY(-15%); opacity: 0.7; }
+            60% { transform: scale(1.15) translateY(0); }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        .knight-icon {
+            animation: knightJump 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.4));
+        }
+
+        @keyframes pulseDot {
+            0%, 100% { transform: scale(0.85); opacity: 0.75; }
+            50% { transform: scale(1.25); opacity: 1; }
+        }
+
+        .game-btn {
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+        }
+
+        .game-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+        }
+
+        .game-btn:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+        }
+
+        .level-tab {
+            transition: all 0.2s ease;
+        }
+
+        .level-tab.active {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: #0f172a;
+            font-weight: 800;
+            border-color: #fbbf24;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- 頂部標題與關卡導覽區 -->
+    <header class="w-full max-w-2xl flex flex-col items-center text-center mb-2">
+        <div class="flex items-center justify-between w-full mb-2.5">
+            <button id="rulesBtn" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-xs sm:text-sm font-bold text-amber-300 transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                遊戲規則
+            </button>
+            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 title-font">
+                騎士巡遊
+            </h1>
+            <button id="soundBtn" class="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-medium text-slate-200 transition flex items-center gap-1.5 cursor-pointer" title="切換音效">
+                <span id="soundIcon">🔊</span>
+                <span class="hidden sm:inline" id="soundText">音效開</span>
+            </button>
+        </div>
+
+        <!-- 5x5 至 9x9 關卡一鍵切換列 -->
+        <nav aria-label="選擇棋盤大小" class="w-full grid grid-cols-5 gap-1.5 sm:gap-2 mb-2.5">
+            <button data-size="5" class="level-tab active py-1.5 sm:py-2 px-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 cursor-pointer flex flex-col items-center">
+                <span>5×5</span>
+                <span class="text-[10px] opacity-80 font-normal">入門</span>
+            </button>
+            <button data-size="6" class="level-tab py-1.5 sm:py-2 px-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 cursor-pointer flex flex-col items-center">
+                <span>6×6</span>
+                <span class="text-[10px] opacity-80 font-normal">進階</span>
+            </button>
+            <button data-size="7" class="level-tab py-1.5 sm:py-2 px-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 cursor-pointer flex flex-col items-center">
+                <span>7×7</span>
+                <span class="text-[10px] opacity-80 font-normal">高手</span>
+            </button>
+            <button data-size="8" class="level-tab py-1.5 sm:py-2 px-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 cursor-pointer flex flex-col items-center">
+                <span>8×8</span>
+                <span class="text-[10px] opacity-80 font-normal">標準</span>
+            </button>
+            <button data-size="9" class="level-tab py-1.5 sm:py-2 px-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 cursor-pointer flex flex-col items-center">
+                <span>9×9</span>
+                <span class="text-[10px] opacity-80 font-normal">大師</span>
+            </button>
+        </nav>
+
+        <!-- 關卡徽章與進度儀表板 -->
+        <div class="w-full bg-slate-800/90 backdrop-blur-md border border-slate-700 rounded-2xl p-3 sm:p-4 shadow-xl flex flex-wrap items-center justify-between gap-3">
+            <!-- 當前關卡標示 -->
+            <div class="flex items-center gap-2">
+                <span id="levelBadge" class="px-3 py-1 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-sm sm:text-base">
+                    5 × 5 入門關卡
+                </span>
+            </div>
+
+            <!-- 步數統計 -->
+            <div class="flex items-center gap-3 sm:gap-5">
+                <div class="text-center">
+                    <div class="text-[10px] sm:text-xs text-slate-400 uppercase tracking-wider">已走步數</div>
+                    <div class="text-base sm:text-xl font-bold text-emerald-400">
+                        <span id="stepCount">0</span> <span class="text-slate-500 text-xs sm:text-sm">/ <span id="totalCells">25</span></span>
+                    </div>
+                </div>
+                <div class="h-8 w-[1px] bg-slate-700"></div>
+                <div class="text-center">
+                    <div class="text-[10px] sm:text-xs text-slate-400 uppercase tracking-wider">可用落點</div>
+                    <div id="validMovesCount" class="text-base sm:text-xl font-bold text-sky-400">25</div>
+                </div>
+                <div class="h-8 w-[1px] bg-slate-700"></div>
+                <div class="text-center">
+                    <div class="text-[10px] sm:text-xs text-slate-400 uppercase tracking-wider">最高紀錄</div>
+                    <div id="bestScore" class="text-base sm:text-xl font-bold text-amber-400">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 即時狀態提示橫幅 -->
+        <div id="statusBanner" class="mt-2 w-full py-2 px-4 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs sm:text-sm font-medium transition-all">
+            請在 5×5 棋盤上點擊任意一格，放置你的騎士作為起點！
+        </div>
+    </header>
+
+    <!-- 棋盤主舞台 -->
+    <main class="w-full max-w-2xl flex items-center justify-center my-1.5">
+        <div class="relative p-2.5 sm:p-3.5 bg-slate-800 rounded-2xl shadow-2xl border-2 border-slate-700 w-[min(90vw,480px)] h-[min(90vw,480px)] aspect-square flex items-center justify-center shrink-0">
+            <div id="chessBoard" class="w-full h-full grid rounded-xl overflow-hidden shadow-inner border border-slate-900"></div>
+        </div>
+    </main>
+
+    <!-- 底部控制按鈕列與網站頁尾 -->
+    <footer class="w-full max-w-2xl mt-2 flex flex-col items-center gap-2.5">
+        <div class="flex justify-center gap-3">
+            <button id="resetBtn" class="game-btn px-6 py-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                <span>重新開始</span>
+            </button>
+        </div>
+        <div class="text-center text-xs text-slate-500">
+            © 2026 Knight's Tour 騎士巡遊 5×5 ~ 9×9 全關卡版
+        </div>
+    </footer>
+
+    <!-- 自訂訊息彈窗 -->
+    <div id="modalOverlay" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-800 border-2 border-slate-600 rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all scale-95 opacity-0" id="modalBox">
+            <div class="flex items-center justify-between mb-3">
+                <h3 id="modalTitle" class="text-xl font-bold text-amber-400">遊戲說明</h3>
+                <button id="closeModalBtn" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div id="modalContent" class="text-slate-200 text-sm sm:text-base leading-relaxed space-y-2.5 mb-6"></div>
+            <div class="flex justify-end gap-3">
+                <button id="modalActionBtn" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+                    我知道了
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 騎士巡遊 (Knight's Tour) 5x5 ~ 9x9 全關卡整合版
+         */
+        class KnightsTourAllLevels {
+            constructor() {
+                this.boardSize = 5; // 預設從 5x5 入門關卡開始
+                this.board = [];
+                this.moveHistory = [];
+                this.soundEnabled = true;
+                this.synth = null;
+
+                // 各關卡專屬設定
+                this.levelConfigs = {
+                    5: {
+                        badge: '5 × 5 入門關卡',
+                        badgeClass: 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300',
+                        targetSteps: 25
+                    },
+                    6: {
+                        badge: '6 × 6 進階關卡',
+                        badgeClass: 'bg-sky-500/20 border-sky-500/40 text-sky-300',
+                        targetSteps: 36
+                    },
+                    7: {
+                        badge: '7 × 7 高手關卡',
+                        badgeClass: 'bg-amber-500/20 border-amber-500/40 text-amber-300',
+                        targetSteps: 49
+                    },
+                    8: {
+                        badge: '8 × 8 標準國際象棋版',
+                        badgeClass: 'bg-rose-500/20 border-rose-500/40 text-rose-300',
+                        targetSteps: 64
+                    },
+                    9: {
+                        badge: '9 × 9 大師挑戰版',
+                        badgeClass: 'bg-fuchsia-500/20 border-fuchsia-500/40 text-fuchsia-300',
+                        targetSteps: 81
+                    }
+                };
+
+                this.knightMoves = [
+                    [-2, -1], [-2, 1], [-1, -2], [-1, 2],
+                    [1, -2], [1, 2], [2, -1], [2, 1]
+                ];
+
+                this.dom = {
+                    board: document.getElementById('chessBoard'),
+                    levelTabs: document.querySelectorAll('.level-tab'),
+                    levelBadge: document.getElementById('levelBadge'),
+                    stepCount: document.getElementById('stepCount'),
+                    totalCells: document.getElementById('totalCells'),
+                    validMovesCount: document.getElementById('validMovesCount'),
+                    bestScore: document.getElementById('bestScore'),
+                    statusBanner: document.getElementById('statusBanner'),
+                    resetBtn: document.getElementById('resetBtn'),
+                    rulesBtn: document.getElementById('rulesBtn'),
+                    soundBtn: document.getElementById('soundBtn'),
+                    soundIcon: document.getElementById('soundIcon'),
+                    soundText: document.getElementById('soundText'),
+                    modalOverlay: document.getElementById('modalOverlay'),
+                    modalBox: document.getElementById('modalBox'),
+                    modalTitle: document.getElementById('modalTitle'),
+                    modalContent: document.getElementById('modalContent'),
+                    modalActionBtn: document.getElementById('modalActionBtn'),
+                    closeModalBtn: document.getElementById('closeModalBtn')
+                };
+
+                this.initEventListeners();
+                this.switchLevel(5);
+            }
+
+            initAudio() {
+                if (!this.synth && typeof Tone !== 'undefined') {
+                    this.synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.01, decay: 0.1, sustain: 0.05, release: 0.2 }
+                    }).toDestination();
+                    this.synth.volume.value = -8;
+                }
+            }
+
+            playSound(type) {
+                if (!this.soundEnabled) return;
+                this.initAudio();
+                if (!this.synth) return;
+
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+
+                const now = Tone.now();
+                switch (type) {
+                    case 'move':
+                        const baseNotes = ['C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5'];
+                        const note = baseNotes[this.moveHistory.length % baseNotes.length];
+                        this.synth.triggerAttackRelease(note, "16n", now);
+                        break;
+                    case 'deadend':
+                        this.synth.triggerAttackRelease(["F3", "C3"], "8n", now);
+                        break;
+                    case 'win':
+                        this.synth.triggerAttackRelease("C4", "8n", now);
+                        this.synth.triggerAttackRelease("E4", "8n", now + 0.1);
+                        this.synth.triggerAttackRelease("G4", "8n", now + 0.2);
+                        this.synth.triggerAttackRelease("C5", "4n", now + 0.3);
+                        break;
+                }
+            }
+
+            initEventListeners() {
+                // 關卡切換按鈕
+                this.dom.levelTabs.forEach(tab => {
+                    tab.addEventListener('click', () => {
+                        const size = parseInt(tab.getAttribute('data-size'), 10);
+                        this.switchLevel(size);
+                    });
+                });
+
+                this.dom.resetBtn.addEventListener('click', () => this.initGame());
+                this.dom.rulesBtn.addEventListener('click', () => this.openRulesModal());
+                this.dom.closeModalBtn.addEventListener('click', () => this.closeModal());
+                this.dom.modalActionBtn.addEventListener('click', () => this.closeModal());
+                this.dom.modalOverlay.addEventListener('click', (e) => {
+                    if (e.target === this.dom.modalOverlay) this.closeModal();
+                });
+
+                this.dom.soundBtn.addEventListener('click', () => {
+                    this.soundEnabled = !this.soundEnabled;
+                    this.dom.soundIcon.textContent = this.soundEnabled ? '🔊' : '🔇';
+                    this.dom.soundText.textContent = this.soundEnabled ? '音效開' : '靜音';
+                    if (this.soundEnabled) this.playSound('move');
+                });
+            }
+
+            /**
+             * 切換指定大小關卡 (5x5 ~ 9x9)
+             */
+            switchLevel(size) {
+                this.boardSize = size;
+                const config = this.levelConfigs[size];
+
+                // 更新分頁按鈕高亮狀態
+                this.dom.levelTabs.forEach(tab => {
+                    const tabSize = parseInt(tab.getAttribute('data-size'), 10);
+                    if (tabSize === size) {
+                        tab.classList.add('active');
+                    } else {
+                        tab.classList.remove('active');
+                    }
+                });
+
+                // 更新關卡徽章與提示文字
+                // 更新關卡徽章
+                this.dom.levelBadge.className = `px-3 py-1 rounded-xl border font-bold text-sm sm:text-base ${config.badgeClass}`;
+                this.dom.levelBadge.textContent = config.badge;
+
+                this.initGame();
+            }
+
+            initGame() {
+                const size = this.boardSize;
+                this.board = Array.from({ length: size }, () => Array(size).fill(0));
+                this.moveHistory = [];
+
+                this.dom.board.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+                this.dom.board.style.gridTemplateRows = `repeat(${size}, minmax(0, 1fr))`;
+                this.dom.totalCells.textContent = size * size;
+                this.updateBestScoreDisplay();
+
+                this.renderBoard();
+                this.updateUIStatus();
+            }
+
+            updateBestScoreDisplay(currentSteps = 0) {
+                try {
+                    const key = `knights_tour_best_${this.boardSize}`;
+                    let best = parseInt(localStorage.getItem(key) || '0', 10);
+                    if (currentSteps > best) {
+                        best = currentSteps;
+                        localStorage.setItem(key, best.toString());
+                    }
+                    this.dom.bestScore.textContent = best;
+                } catch (e) {
+                    this.dom.bestScore.textContent = currentSteps;
+                }
+            }
+
+            getValidMoves(r, c) {
+                const moves = [];
+                for (const [dr, dc] of this.knightMoves) {
+                    const nr = r + dr;
+                    const nc = c + dc;
+                    if (
+                        nr >= 0 && nr < this.boardSize &&
+                        nc >= 0 && nc < this.boardSize &&
+                        this.board[nr][nc] === 0
+                    ) {
+                        moves.push({ r: nr, c: nc });
+                    }
+                }
+                return moves;
+            }
+
+            handleCellClick(r, c) {
+                if (this.moveHistory.length === 0) {
+                    this.makeMove(r, c);
+                    return;
+                }
+
+                const current = this.moveHistory[this.moveHistory.length - 1];
+                const validMoves = this.getValidMoves(current.r, current.c);
+                const isValid = validMoves.some(m => m.r === r && m.c === c);
+
+                if (isValid) {
+                    this.makeMove(r, c);
+                }
+            }
+
+            makeMove(r, c) {
+                const stepNum = this.moveHistory.length + 1;
+                this.board[r][c] = stepNum;
+                this.moveHistory.push({ r, c });
+
+                this.updateBestScoreDisplay(stepNum);
+                this.renderBoard();
+                this.updateUIStatus();
+
+                const config = this.levelConfigs[this.boardSize];
+                const nextMoves = this.getValidMoves(r, c);
+
+                if (stepNum >= config.targetSteps && nextMoves.length === 0) {
+                    this.playSound('win');
+                    this.showEndModal(true);
+                } else if (nextMoves.length === 0) {
+                    this.playSound('deadend');
+                    this.showEndModal(false);
+                } else {
+                    this.playSound('move');
+                }
+            }
+
+            renderBoard() {
+                this.dom.board.innerHTML = '';
+                const hasStarted = this.moveHistory.length > 0;
+                const current = hasStarted ? this.moveHistory[this.moveHistory.length - 1] : null;
+                const validMoves = current ? this.getValidMoves(current.r, current.c) : [];
+
+                const fontSizeClass = this.boardSize <= 5 ? 'text-xl sm:text-2xl' :
+                                      this.boardSize <= 7 ? 'text-base sm:text-xl' :
+                                      'text-[11px] sm:text-sm';
+
+                for (let r = 0; r < this.boardSize; r++) {
+                    for (let c = 0; c < this.boardSize; c++) {
+                        const cell = document.createElement('div');
+                        const isLight = (r + c) % 2 === 0;
+                        const stepVal = this.board[r][c];
+                        const isCurrent = current && current.r === r && current.c === c;
+                        const isValidTarget = !hasStarted || validMoves.some(m => m.r === r && m.c === c);
+
+                        let classes = `board-cell flex items-center justify-center font-bold select-none ${fontSizeClass} `;
+
+                        if (isCurrent) {
+                            classes += 'cell-current ';
+                        } else if (stepVal > 0) {
+                            classes += isLight ? 'cell-visited-light ' : 'cell-visited-dark ';
+                        } else {
+                            classes += isLight ? 'cell-light ' : 'cell-dark ';
+                            if (isValidTarget) {
+                                classes += 'cell-valid ';
+                            }
+                        }
+
+                        cell.className = classes;
+
+                        if (isCurrent) {
+                            cell.innerHTML = this.getKnightSVG();
+                        } else if (stepVal > 0) {
+                            cell.textContent = stepVal;
+                        }
+
+                        cell.addEventListener('click', () => this.handleCellClick(r, c));
+                        this.dom.board.appendChild(cell);
+                    }
+                }
+            }
+
+            updateUIStatus() {
+                const steps = this.moveHistory.length;
+                const total = this.boardSize * this.boardSize;
+                const config = this.levelConfigs[this.boardSize];
+                this.dom.stepCount.textContent = steps;
+
+                if (steps === 0) {
+                    this.dom.validMovesCount.textContent = total;
+                    this.setStatus(`請在 ${this.boardSize}×${this.boardSize} 棋盤上點擊任意一格，放置你的騎士作為起點！`, 'amber');
+                } else {
+                    const current = this.moveHistory[steps - 1];
+                    const validMoves = this.getValidMoves(current.r, current.c);
+                    this.dom.validMovesCount.textContent = validMoves.length;
+
+                    if (validMoves.length === 0) {
+                        if (steps >= config.targetSteps) {
+                            this.setStatus(`🎉 太神啦！你成功完成了 ${this.boardSize}×${this.boardSize} 騎士巡遊！`, 'emerald');
+                        } else {
+                            this.setStatus(`🛑 無路可走了！最終停在第 ${steps} 步（目標 ${config.targetSteps} 步）。請點擊「重新開始」再次挑戰。`, 'rose');
+                        }
+                    } else {
+                        this.setStatus(`騎士位於第 ${steps} 步，請選擇綠點標示的「日」字型落點繼續前進。`, 'sky');
+                    }
+                }
+            }
+
+            setStatus(text, theme) {
+                const themes = {
+                    amber: 'bg-amber-500/15 border-amber-500/30 text-amber-200',
+                    emerald: 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200',
+                    rose: 'bg-rose-500/20 border-rose-500/40 text-rose-200',
+                    sky: 'bg-sky-500/15 border-sky-500/30 text-sky-200'
+                };
+                this.dom.statusBanner.className = `mt-2 w-full py-2 px-4 rounded-xl border text-xs sm:text-sm font-medium transition-all ${themes[theme] || themes.amber}`;
+                this.dom.statusBanner.textContent = text;
+            }
+
+            getKnightSVG() {
+                return `
+                    <svg class="knight-icon w-[68%] h-[68%] text-white fill-current" viewBox="0 0 45 45">
+                        <g fill="currentColor" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18" />
+                            <path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10" />
+                            <circle cx="14.5" cy="15.5" r="1.2" fill="#1e293b" />
+                        </g>
+                    </svg>
+                `;
+            }
+
+            openRulesModal() {
+                this.dom.modalTitle.textContent = '📖 騎士巡遊 (Knight\'s Tour) 遊戲規則';
+                this.dom.modalContent.innerHTML = `
+                    <div class="space-y-2.5 text-sm">
+                        <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-700">
+                            <p class="font-bold text-amber-300 mb-1">1. 遊戲目標</p>
+                            <p class="text-slate-300">操控西洋棋中的「騎士」，在不重複踏入同一格的前提下，走遍棋盤上的每一個格子。</p>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-700">
+                            <p class="font-bold text-emerald-400 mb-1">2. 「日」字型跳躍</p>
+                            <p class="text-slate-300">每次移動必須呈「L」形（橫走 2 格直走 1 格，或直走 2 格橫走 1 格）。棋盤上的<span class="text-emerald-400 font-bold">綠色圓點</span>會標示所有合法落點。</p>
+                        </div>
+                    </div>
+                `;
+                this.dom.modalActionBtn.textContent = '開始挑戰';
+                this.dom.modalActionBtn.onclick = () => this.closeModal();
+                this.showModal();
+            }
+
+            showEndModal(isWin) {
+                const steps = this.moveHistory.length;
+                const total = this.boardSize * this.boardSize;
+                const config = this.levelConfigs[this.boardSize];
+
+                if (isWin) {
+                    const nextSize = this.boardSize < 9 ? this.boardSize + 1 : null;
+                    this.dom.modalTitle.textContent = `🏆 恭喜完成 ${this.boardSize}×${this.boardSize} 騎士巡遊！`;
+
+                    this.dom.modalContent.innerHTML = `
+                        <p class="text-emerald-300 font-bold text-base">太精彩了！你達成了 ${this.boardSize}×${this.boardSize} 棋盤的最高目標（${steps} 步）！</p>
+                        <p>${nextSize ? `準備好挑戰下一關 <strong>${nextSize}×${nextSize}</strong> 了嗎？` : '你已經制霸了最高難度的 9×9 大師關卡！'}</p>
+                    `;
+
+                    if (nextSize) {
+                        this.dom.modalActionBtn.textContent = `挑戰下一關 (${nextSize}×${nextSize})`;
+                        this.dom.modalActionBtn.onclick = () => {
+                            this.closeModal();
+                            this.switchLevel(nextSize);
+                        };
+                    } else {
+                        this.dom.modalActionBtn.textContent = '再玩一局';
+                        this.dom.modalActionBtn.onclick = () => {
+                            this.closeModal();
+                            this.initGame();
+                        };
+                    }
+                } else {
+                    this.dom.modalTitle.textContent = '🛑 挑戰結束（無路可走）';
+                    this.dom.modalContent.innerHTML = `
+                        <p>騎士目前陷入了死胡同，無法再跳往任何未訪問的格子。</p>
+                        <p>本次成績：<strong class="text-amber-400 text-lg">${steps}</strong> / ${total} 步（完成度 ${Math.round((steps / total) * 100)}%）</p>
+                    `;
+                    this.dom.modalActionBtn.textContent = '重新開始';
+                    this.dom.modalActionBtn.onclick = () => {
+                        this.closeModal();
+                        this.initGame();
+                    };
+                }
+                this.showModal();
+            }
+
+            showModal() {
+                this.dom.modalOverlay.classList.remove('hidden');
+                this.dom.modalOverlay.classList.add('flex');
+                setTimeout(() => {
+                    this.dom.modalBox.classList.remove('scale-95', 'opacity-0');
+                    this.dom.modalBox.classList.add('scale-100', 'opacity-100');
+                }, 10);
+            }
+
+            closeModal() {
+                this.dom.modalBox.classList.remove('scale-100', 'opacity-100');
+                this.dom.modalBox.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    this.dom.modalOverlay.classList.add('hidden');
+                    this.dom.modalOverlay.classList.remove('flex');
+                }, 150);
+            }
+        }
+
+        window.onload = function () {
+            window.game = new KnightsTourAllLevels();
+        };
+    </script>
+</body>
+</html>
